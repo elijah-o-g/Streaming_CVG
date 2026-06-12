@@ -1,3 +1,9 @@
+/**
+ * old.cpp — ARCHIVED SCRATCH. Not part of any build target (the Makefile builds
+ * main.cpp + yen_thresholding.cpp only). Kept for reference: an earlier
+ * iteration of the dual-pipeline fusion program. See main.cpp for the current
+ * version. Safe to delete.
+ */
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 #include <iostream>

@@ -1,3 +1,23 @@
+/**
+ * Testing Dual GStreamerPipeline/main.cpp — dual-stream plumbing test.
+ * ============================================================================
+ * Part of Streaming_CVG (laptop side). See ../../README.md and ../README.md.
+ *
+ * ROLE
+ *   Receives BOTH Pi camera streams (IR on udp :5000, visible on :5001),
+ *   displays them, and streams them back to the Pi UNPROCESSED (ports 5002 /
+ *   5003). The "do image processing here" block in the main loop is an
+ *   intentional placeholder — this program exists to verify the two-stream
+ *   round-trip before adding the fusion pipeline (see ../Two Pipelines Image
+ *   Processing/main.cpp for the real processing).
+ *
+ * EDIT BEFORE USE: set the udpsink host= IPs to the Pi's address.
+ * BUILD / RUN: make && ./Test_Dual_GStreamer_Pipelines   # ESC to quit
+ *
+ * The class-level GStreamer terminal cheatsheet is in the comment block below.
+ * ============================================================================
+ */
+
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 #include <iostream>

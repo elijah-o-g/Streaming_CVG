@@ -1,3 +1,13 @@
+/**
+ * yen_thresholding.cpp — Yen automatic histogram threshold (laptop build).
+ *
+ * Returns the grayscale threshold that maximizes Yen's entropy criterion over a
+ * normalized histogram. Identical algorithm to the Pi build's yen_threshold.cpp.
+ * See yen_threshold.h.
+ *
+ * Adapted from https://github.com/aivakov/OpenCV-hacks-C-/blob/master/Yen.cpp
+ * Licensed under the GNU General Public License v3.0.
+ */
 #include "yen_threshold.h"
 
 // from https://github.com/aivakov/OpenCV-hacks-C-/blob/master/Yen.cpp

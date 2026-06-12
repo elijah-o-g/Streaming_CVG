@@ -1,0 +1,34 @@
+# =============================================================================
+# Streaming_CVG — build artifacts & generated output
+# -----------------------------------------------------------------------------
+# NOTE: build artifacts are currently still TRACKED in git (e.g. the CMake
+# build/ tree and committed binaries). After adding this file, untrack them with:
+#   git rm -r --cached "RPI_Folder/Mock CVG Program/build"
+#   git rm --cached $(git ls-files | grep -E '\.o$')
+#   git commit -m "Stop tracking build artifacts"
+# =============================================================================
+
+# Compiled objects / libraries
+*.o
+*.obj
+*.a
+*.so
+*.lo
+*.slo
+
+# CMake build trees
+build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+
+# Make / compiled executables (these have no extension on Linux)
+LinuxFolder/Single Pipeline/Single_Pipeline_Test
+LinuxFolder/Testing Dual GStreamerPipeline/Test_Dual_GStreamer_Pipelines
+LinuxFolder/Two Pipelines Image Processing/GStreamerTest_LINUX_LAPTOP_IMAGE_PROCESSED
+RPI_Folder/Mock CVG Program/build/MockCVGProgram
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp

@@ -1,3 +1,37 @@
+/**
+ * singleCam.cpp — "edge" build of the CVG fusion pipeline (Raspberry Pi).
+ * ============================================================================
+ * Part of Streaming_CVG. See ../../README.md for the system overview and
+ * ./README is captured by ../README.md.
+ *
+ * ROLE
+ *   Runs the full image-fusion pipeline ON the Raspberry Pi, with no laptop in
+ *   the loop ("edge device" model). It opens the IR (NoIR) IMX219 camera via a
+ *   libcamerasrc GStreamer pipeline, processes each frame, and displays the
+ *   result with cv::imshow. The visible-camera + homography-warp half of the
+ *   pipeline is present but commented out (single-camera build).
+ *
+ * PIPELINE (per frame, see main()'s while-loop)
+ *   1. Capture BGR frame from libcamerasrc, mirror it (cv::flip).
+ *   2. ImgProc_YenThreshold(): CLAHE contrast-equalize, build histogram, find
+ *      the Yen automatic threshold, apply THRESH_TOZERO.
+ *   3. remap_lut_threshold(): stretch above-threshold intensities across 0..255
+ *      using a top-k cumulative-histogram LUT.
+ *   4. applyColorMap(COLORMAP_JET): render the IR intensity as a heat map; the
+ *      Yen mask is packed into the alpha channel (BGRA).
+ *   5. hconcat the colored overlay beside the raw IR frame and imshow().
+ *
+ * BUILD / RUN
+ *   cmake -S . -B build && cmake --build build
+ *   ./build/MockCVGProgram          # press ESC to quit
+ *   Requires OpenCV 4 (GStreamer + libcamera) and WiringPi (linked, unused here).
+ *
+ * NOTE
+ *   The known-good probe pipeline is recorded in the comment above
+ *   irCameraPipeline; the camera-name string is hardware-specific (imx219@10).
+ * ============================================================================
+ */
+
 #include <iostream>
 #include <opencv2/opencv.hpp>
 #include <vector>
@@ -16,6 +50,22 @@
 
 using namespace cv;
 
+/**
+ * remap_lut_threshold — contrast-stretch the brightest pixels of a grayscale image.
+ *
+ * Builds a 256-entry lookup table from the image histogram so that:
+ *   - pixels at/below `threshold`            -> 0      (suppressed background)
+ *   - pixels between `threshold` and top-k   -> linearly ramped toward 255
+ *   - pixels above the top-k value           -> 255    (saturated hot spots)
+ * The top-k cut is chosen from the cumulative histogram so that roughly the
+ * top `k` fraction of above-threshold pixels saturate. Applies the LUT via cv::LUT.
+ *
+ * @param src        Single-channel (CV_8U) source image.
+ * @param dst        Output remapped image (same size/type as src).
+ * @param k          Top fraction of above-threshold pixels to saturate (e.g. 0.1).
+ * @param threshold  Lower cutoff (typically the Yen threshold).
+ * @param topkvalue  [out] The intensity at which saturation begins.
+ */
 void remap_lut_threshold(cv::Mat &src, cv::Mat &dst, float k, int threshold, int &topkvalue)
 {
     int histSize = 256;
@@ -67,6 +117,20 @@ void remap_lut_threshold(cv::Mat &src, cv::Mat &dst, float k, int threshold, int
     cv::LUT(src, lut, dst);
 }
 
+/**
+ * ImgProc_YenThreshold — CLAHE-equalize and apply an automatic Yen threshold.
+ *
+ * Converts to grayscale, applies Contrast-Limited Adaptive Histogram
+ * Equalization (clipLimit 2.7), computes a 256-bin histogram, and finds the
+ * Yen entropy-maximizing threshold (see yen_threshold.cpp). The threshold is
+ * then applied to the equalized image.
+ *
+ * @param src         Input BGR frame.
+ * @param compressed  If true, THRESH_BINARY (hard mask); else THRESH_TOZERO
+ *                    (keeps above-threshold intensities, zeroes the rest).
+ * @param foundThresh [out] The Yen threshold value that was selected.
+ * @return            The thresholded single-channel image.
+ */
 cv::Mat ImgProc_YenThreshold(cv::Mat src, bool compressed, double &foundThresh)
 {
     // Convert frame to grayscale

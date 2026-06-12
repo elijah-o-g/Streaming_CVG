@@ -1,3 +1,8 @@
+/**
+ * old.cpp — ARCHIVED SCRATCH. Not part of any build target (the Makefile builds
+ * main.cpp only). Kept for reference: an earlier single-pipeline experiment.
+ * See main.cpp for the current version. Safe to delete.
+ */
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 

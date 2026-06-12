@@ -1,4 +1,22 @@
 #!/bin/bash
+# =============================================================================
+# UDPDualPipeline.sh — stream BOTH Pi cameras to the laptop, display results back
+# -----------------------------------------------------------------------------
+# Part of Streaming_CVG (Raspberry Pi side). See ../README.md and ./README.md.
+#
+# Primary streaming entry point for the dual-camera model:
+#   * raspivid -cs 0 (IR)      -> H.264 -> RTP/UDP -> laptop :5000
+#   * raspivid -cs 1 (visible) -> H.264 -> RTP/UDP -> laptop :5001
+#   * receives the laptop's two processed streams on :5003 and :5004 and shows
+#     them via the Pi hardware decoder (v4l2h264dec) -> autovideosink.
+#
+# EDIT BEFORE USE: replace the host=/address= IPs with your laptop and Pi IPs
+#   (172.17.140.56 = laptop, 172.17.141.201 = this Pi in the original lab setup).
+# NOTE: these receive ports (5003/5004) do not match the laptop send ports in
+#   the dual-pipeline main.cpp (5002/5003) — reconcile them for your setup.
+# Kills any running raspivid/gst-launch first to free the cameras.
+# Run: chmod +x UDPDualPipeline.sh && ./UDPDualPipeline.sh
+# =============================================================================
 
 pkill raspivid
 pkill gst-launch-1.0

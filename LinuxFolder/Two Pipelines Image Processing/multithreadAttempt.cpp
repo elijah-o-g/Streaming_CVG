@@ -1,3 +1,8 @@
+/**
+ * multithreadAttempt.cpp — ARCHIVED SCRATCH. Not part of any build target.
+ * An early experiment that led to the threaded capture model now in main.cpp
+ * (captureIRFrames / captureVisibleFrames). Kept for reference; safe to delete.
+ */
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 #include <iostream>

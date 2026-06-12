@@ -1,3 +1,13 @@
+/**
+ * yen_threshold.cpp — Yen automatic histogram threshold (implementation).
+ *
+ * Returns the grayscale threshold that maximizes Yen's entropy criterion over a
+ * normalized histogram. Fully automatic; the CVG pipeline uses it to isolate
+ * bright/"hot" IR regions before color-mapping. See yen_threshold.h.
+ *
+ * Adapted from https://github.com/aivakov/OpenCV-hacks-C-/blob/master/Yen.cpp
+ * Licensed under the GNU General Public License v3.0.
+ */
 #include "yen_threshold.h"
 
 // from https://github.com/aivakov/OpenCV-hacks-C-/blob/master/Yen.cpp

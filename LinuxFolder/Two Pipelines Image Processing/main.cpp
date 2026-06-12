@@ -1,3 +1,42 @@
+/**
+ * Two Pipelines Image Processing/main.cpp — canonical CVG fusion pipeline (laptop).
+ * ============================================================================
+ * Part of Streaming_CVG (laptop side). See ../../README.md and ../README.md.
+ *
+ * ROLE
+ *   The most complete laptop program. Receives both Pi camera streams, fuses
+ *   them into an IR heat-map overlay aligned to the visible image, and streams
+ *   the overlay back to the headset.
+ *
+ * DATA FLOW
+ *   udpsrc :5000 (IR) ─┐                                       ┌─> udpsink :5002 (unused)
+ *   udpsrc :5001 (vis)─┤  two capture threads -> fusion loop ──┤
+ *                      ┘   (mutex-guarded latest frame)        └─> udpsink :5003 (overlay)
+ *
+ * THREADING
+ *   captureIRFrames / captureVisibleFrames each run on their own std::thread,
+ *   continuously overwriting the shared latest-frame Mats under irMutex /
+ *   visibleMutex. The main loop consumes the most recent frames.
+ *
+ * FUSION PIPELINE (main loop, per frame)
+ *   1. Grayscale + center-crop ("zoom") both frames.
+ *   2. ImgProc_YenThreshold() on IR: CLAHE -> histogram -> Yen threshold -> TOZERO.
+ *   3. remap_lut_threshold(): top-k contrast stretch of the thresholded IR.
+ *   4. applyColorMap(JET): heat map; Yen mask packed into the alpha channel.
+ *   5. warpPerspective(visible, visibleToIRHomography): align visible -> IR view.
+ *   6. addWeighted(heatmap 0.2, warpedVisible 0.8): final overlay -> VideoWriter.
+ *
+ * EDIT BEFORE USE
+ *   - `filename` (homography_matrix.yaml load path) is an absolute developer path.
+ *   - udpsink host= IPs target a specific headset (clinical 172.17.140.192 /
+ *     streaming 172.17.141.124); set to your Pi.
+ *
+ * BUILD / RUN
+ *   make && ./GStreamerTest_LINUX_LAPTOP_IMAGE_PROCESSED   # ESC to quit
+ *   Start this BEFORE the Pi's UDPDualPipeline.sh so the udpsrc ports are open.
+ * ============================================================================
+ */
+
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 #include <iostream>
@@ -18,9 +57,23 @@
 using namespace std;
 using namespace cv;
 
-std::mutex irMutex;
-std::mutex visibleMutex;
+std::mutex irMutex;       // guards the shared IR frame written by the IR capture thread
+std::mutex visibleMutex;  // guards the shared visible frame written by its capture thread
 
+/**
+ * remap_lut_threshold — contrast-stretch the brightest pixels of a grayscale image.
+ *
+ * Builds a 256-entry LUT from the histogram so pixels at/below `threshold` map to
+ * 0, pixels above the top-k cut saturate to 255, and the band between ramps
+ * linearly. The top-k cut is taken from the cumulative histogram so ~`k` of the
+ * above-threshold pixels saturate. Applies the LUT with cv::LUT.
+ *
+ * @param src        Single-channel (CV_8U) source.
+ * @param dst        [out] Remapped image.
+ * @param k          Top fraction of above-threshold pixels to saturate (e.g. 0.1).
+ * @param threshold  Lower cutoff (typically the Yen threshold).
+ * @param topkvalue  [out] Intensity at which saturation begins.
+ */
 void remap_lut_threshold(cv::Mat &src, cv::Mat &dst, float k, int threshold, int &topkvalue)
 {
     int histSize = 256;
@@ -72,6 +125,18 @@ void remap_lut_threshold(cv::Mat &src, cv::Mat &dst, float k, int threshold, int
     cv::LUT(src, lut, dst);
 }
 
+/**
+ * ImgProc_YenThreshold — CLAHE-equalize and apply an automatic Yen threshold.
+ *
+ * Here `src` is already grayscale (the caller grayscales before cropping), so
+ * the BGR->gray step is skipped. Applies CLAHE (clipLimit 2.7), builds a 256-bin
+ * histogram, finds the Yen threshold, and thresholds the equalized image.
+ *
+ * @param src         Input single-channel frame (already grayscale).
+ * @param compressed  true -> THRESH_BINARY (hard mask); false -> THRESH_TOZERO.
+ * @param foundThresh [out] Selected Yen threshold value.
+ * @return            Thresholded single-channel image.
+ */
 cv::Mat ImgProc_YenThreshold(cv::Mat src, bool compressed, double &foundThresh)
 {
     // Not needed for the Streaming application
@@ -115,6 +180,16 @@ cv::Mat ImgProc_YenThreshold(cv::Mat src, bool compressed, double &foundThresh)
     return thresholded;
 }
 
+/**
+ * captureVisibleFrames — capture-thread body for the visible camera stream.
+ *
+ * Runs forever: pulls the newest frame from `cap` into the shared `*frame`
+ * under visibleMutex so the main loop always sees the latest visible frame.
+ *
+ * @param cap        VideoCapture on the visible udpsrc pipeline.
+ * @param frame      Shared destination Mat (read by main()).
+ * @param windowName Label (unused; kept for symmetry/debug).
+ */
 void captureVisibleFrames(VideoCapture &cap, Mat *frame, const string &windowName)
 {
     while (true)
@@ -134,6 +209,16 @@ void captureVisibleFrames(VideoCapture &cap, Mat *frame, const string &windowNam
         // std::cout << "Time elapsed for RPI to CAPTURE VISIBLE FRAME : " << captureVisibleDURATION.count() << " microseconds" << std::endl;
     }
 }
+/**
+ * captureIRFrames — capture-thread body for the IR camera stream.
+ *
+ * Like captureVisibleFrames, but mirrors each frame (cv::flip, horizontal) to
+ * match the IR camera's physical orientation. Guarded by irMutex.
+ *
+ * @param cap        VideoCapture on the IR udpsrc pipeline.
+ * @param frame      Shared destination Mat (read by main()).
+ * @param windowName Label (unused; kept for symmetry/debug).
+ */
 void captureIRFrames(VideoCapture &cap, Mat *frame, const string &windowName)
 {
     cv::Mat flipped;

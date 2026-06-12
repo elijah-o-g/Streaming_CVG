@@ -1,4 +1,17 @@
 #!/bin/bash
+# =============================================================================
+# UDPSingleTransRec.sh — transmit one camera AND receive one stream (UDP)
+# -----------------------------------------------------------------------------
+# Part of Streaming_CVG (Raspberry Pi side). See ../README.md and ./README.md.
+#
+# Combines UDPSinglePipelineTransmit.sh + UDPSinglePipelineRecieve.sh in one
+# script:
+#   * raspivid -cs 1 (visible) -> H.264/RTP/UDP -> laptop :7001 (background)
+#   * udpsrc :7002 -> rtph264depay -> decodebin -> autovideosink (foreground)
+#
+# EDIT BEFORE USE: set the udpsink host= to your laptop IP (172.17.140.56 in
+# the original lab setup). Kills any running raspivid/gst-launch first.
+# =============================================================================
 
 pkill raspivid
 pkill gst-launch-1.0
